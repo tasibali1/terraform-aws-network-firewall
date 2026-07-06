@@ -1,0 +1,18 @@
+# Stateful rules loaded into the egress rule group via rules_string.
+# sid range 1000000-1000099 reserved for this repo so it doesn't collide with anything
+# imported from a managed rule group later.
+
+# Known-bad / disposable TLDs abused for C2 and phishing infra. Adjust the TLD list in
+# variables.tf (var.blocked_tlds) if you add more — that variable is documentation only,
+# this file is what actually gets loaded, so keep them in sync by hand.
+drop tls $HOME_NET any -> $EXTERNAL_NET any (msg:"EGRESS drop TLS SNI to blocked TLD .xyz"; tls.sni; dotprefix; content:".xyz"; endswith; sid:1000001; rev:1;)
+drop tls $HOME_NET any -> $EXTERNAL_NET any (msg:"EGRESS drop TLS SNI to blocked TLD .top"; tls.sni; dotprefix; content:".top"; endswith; sid:1000002; rev:1;)
+drop dns $HOME_NET any -> $EXTERNAL_NET any (msg:"EGRESS drop DNS query for blocked TLD .xyz"; dns.query; dotprefix; content:".xyz"; endswith; sid:1000003; rev:1;)
+drop dns $HOME_NET any -> $EXTERNAL_NET any (msg:"EGRESS drop DNS query for blocked TLD .top"; dns.query; dotprefix; content:".top"; endswith; sid:1000004; rev:1;)
+
+# Outbound SSH is not blocked outright (some workloads legitimately reach external git/build
+# hosts over 22) but it's noisy enough to want visibility on. Alert only.
+alert tcp $HOME_NET any -> $EXTERNAL_NET 22 (msg:"EGRESS alert outbound SSH"; flow:to_server; sid:1000010; rev:1;)
+
+# Plaintext outbound telnet has no legitimate use case from workload subnets. Drop and log.
+drop tcp $HOME_NET any -> $EXTERNAL_NET 23 (msg:"EGRESS drop outbound telnet"; flow:to_server; sid:1000011; rev:1;)
